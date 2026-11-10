@@ -14,6 +14,7 @@ import {importMetrics, metrics} from './metrics.mjs';
 import {suggest} from './ai.mjs';
 import {products, importProducts} from './catalog.mjs';
 import {chamberEvents} from './research.mjs';
+import {stageCommercial, stageGoogleSheet, commercialBatch, commercialBatches, applyCommercial} from './commercial.mjs';
 
 const port = Number(process.env.MEDIAOPS_PORT ?? 8765);
 const address = '127.0.0.1:' + port;
@@ -142,6 +143,18 @@ async function handle(req,res) {
   if (entity === 'catalog' && read) return json(res,products(store,searchParams.get('workspace')));
   if (entity === 'catalog' && !read) return json(res,importProducts(store,searchParams.get('workspace'),
     searchParams.get('source'),await body(req,2_000_000)));
+  if (entity === 'commercial' && read && !id) return json(res,commercialBatches(store,searchParams.get('workspace')));
+  if (entity === 'commercial' && read && id) return json(res,commercialBatch(store,searchParams.get('workspace'),id));
+  if (entity === 'commercial' && !read && id === 'google') {
+    const data = await readJSON(req);
+    return json(res,await stageGoogleSheet(store,data.workspace,data.kind,data.spreadsheetId,
+      process.env.MEDIAOPS_GOOGLE_ACCESS_TOKEN),201);
+  }
+  if (entity === 'commercial' && !read && !id) return json(res,stageCommercial(store,searchParams.get('workspace'),
+    searchParams.get('kind'),searchParams.get('source'),await body(req,2_000_000)),201);
+  if (entity === 'commercial' && !read && id && action === 'apply') {
+    return json(res,applyCommercial(store,searchParams.get('workspace'),id));
+  }
   if (entity === 'research' && read) {
     const workspace = store.workspace(searchParams.get('workspace'));
     assert(workspace.profile === 'notícia','Radar disponível para perfil de notícia.');

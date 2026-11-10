@@ -6,6 +6,7 @@ let overview, workspace, page = 'board', selected = null, busy = false;
 let calendarFilter = {period:'Todos', platform:'', status:''};
 let draftSeed = {};
 let events = [];
+let commercialId = null;
 const states = ['ROTEIRO','FILA','PRODUCAO','REVISAO','APROVADO','AGENDADO','PUBLICADO','REPROVADO','FALHA'];
 const labels = {ROTEIRO:'Roteiro',FILA:'Fila',PRODUCAO:'Produção',REVISAO:'Revisão',APROVADO:'Aprovado',
   AGENDADO:'Agendado',PUBLICADO:'Publicado',REPROVADO:'Reprovado',FALHA:'Falha',
@@ -272,7 +273,42 @@ async function sources() {
   const query = '?workspace='+encodeURIComponent(workspace.id);
   if (workspace.profile === 'produto') {
     const rows = await api('/api/catalog'+query);
+    const batches = await api('/api/commercial'+query);
+    const batch = commercialId ? await api('/api/commercial/'+commercialId+query) : null;
     return [title('Catálogo comercial','Selecione um produto importado ou informe os dados direto na produção.'),
+      details('Ler aba pelo Google Sheets',form([
+        paragraph('O servidor precisa de um token de leitura do Google Sheets. A consulta abrange até 199 registros da aba.'),
+        field('ID da planilha',input('spreadsheetId','',{required:true})),
+        field('Aba',options('kind',['ofertas','links','resultados'])),
+      ],'Consultar e revisar',data => execute(async () => {
+        const result = await post('/api/commercial/google',{...data,workspace:workspace.id});
+        commercialId = result.id;
+      },'Dados recebidos para revisão.'))),
+      details('Revisar importação de Ofertas, Links ou Resultados',form([
+        paragraph('Selecione um CSV exportado da aba correspondente. A revisão compara identificadores e campos antes da gravação local.'),
+        field('Aba',options('kind',['ofertas','links','resultados'])),
+        field('Fonte da exportação',input('source','',{required:true,maxlength:250})),
+        field('Arquivo CSV',fileInput('csv','.csv,text/csv')),
+      ],'Preparar revisão',data => execute(async () => {
+        const params = new URLSearchParams({workspace:workspace.id,kind:data.kind,source:data.source});
+        const result = await api('/api/commercial?'+params,{method:'POST',body:await data.csv.text()});
+        commercialId = result.id;
+      },'Lote preparado para revisão.'))),
+      batches.length > 0 && panel(e('h2',{},'Lotes comerciais'),
+        e('div',{class:'actions'},batches.map(item => button(item.kind+' · '+datetime(item.created)+' · '+item.state,
+          () => { commercialId=item.id; refresh().catch(error => message(error.message,true)); })))),
+      batch && panel(e('h2',{},'Revisão do lote · '+batch.kind),paragraph('Fonte: '+batch.source),
+        paragraph(batch.rows.filter(row => row.status === 'NOVO').length+' novos · '+
+          batch.rows.filter(row => row.status === 'IGUAL').length+' iguais · '+
+          batch.rows.filter(row => row.status === 'CONFLITO').length+' conflitos'),
+        e('div',{class:'table'},e('table',{},e('thead',{},e('tr',{},['Identificador','Situação','Diferenças'].map(x => e('th',{},x)))),
+          e('tbody',{},batch.rows.map(row => e('tr',{},e('td',{},row.key),e('td',{},row.status),
+            e('td',{},row.changes.length ? row.changes.map(change => e('div',{},change.field+': '+change.before+' → '+change.after)) :
+              details('Ver campos',e('pre',{},JSON.stringify(row.data,null,2))))))))),
+        batch.state === 'REVISAO' && e('div',{class:'actions'},button('Importar registros novos',() => execute(async () => {
+          const result = await post('/api/commercial/'+batch.id+'/apply'+query,{});
+          catalogNotice = result.inserted+' inseridos · '+result.duplicates+' iguais · '+result.conflicts+' conflitos preservados';
+        },'Lote concluído.'),true))),
       details('Importar aba Produtos (CSV)',form([
         paragraph('Use produto_id e nome nas duas primeiras colunas. IDs existentes são preservados; preços e ofertas permanecem na planilha de origem.'),
         field('Fonte da exportação',input('source','',{required:true,maxlength:250})),
@@ -351,6 +387,7 @@ chooser.addEventListener('change',() => {
   workspace = overview.workspaces.find(row => row.id === chooser.value);
   draftSeed = {};
   catalogNotice = '';
+  commercialId = null;
   events = [];
   show(page);
 });

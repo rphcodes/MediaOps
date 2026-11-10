@@ -8,6 +8,7 @@ process.env.MEDIAOPS_STORAGE = temp;
 const {Store} = await import('../mediaops/store.mjs');
 const {importMetrics, metrics} = await import('../mediaops/metrics.mjs');
 const {importProducts,products} = await import('../mediaops/catalog.mjs');
+const {stageCommercial,stageGoogleSheet,commercialBatch,applyCommercial} = await import('../mediaops/commercial.mjs');
 after(() => rmSync(temp,{recursive:true,force:true}));
 
 function draft(store, workspace='acheiumimo',mode='editorial') {
@@ -32,6 +33,41 @@ test('catálogo preserva identificador e escopo por workspace em importações r
   } finally {store.db.close();}
 });
 const destination = {platform:'Shopee',account:'fixture'};
+test('staging comercial detecta conflitos e reavalia no momento da importação', () => {
+  const store = new Store();
+  try {
+    const csv = 'observacao_id,oferta_id,preco\nobs-1,of-1,10\n';
+    const first = stageCommercial(store,'acheiumimo','ofertas','fixture',csv);
+    const concurrent = stageCommercial(store,'acheiumimo','ofertas','fixture',csv.replace(',10',',20'));
+    assert.equal(first.rows[0].status,'NOVO');
+    assert.equal(store.one('SELECT count(*) AS count FROM commercial_records').count,0);
+    assert.equal(applyCommercial(store,'acheiumimo',first.id).inserted,1);
+    const review = commercialBatch(store,'acheiumimo',concurrent.id);
+    assert.equal(review.rows[0].status,'CONFLITO');
+    assert.deepEqual(review.rows[0].changes,[{field:'preco',before:'10',after:'20'}]);
+    assert.equal(applyCommercial(store,'acheiumimo',concurrent.id).conflicts,1);
+    assert.throws(() => applyCommercial(store,'acheiumimo',concurrent.id),/concluído/);
+    assert.equal(JSON.parse(store.one('SELECT data FROM commercial_records').data).preco,'10');
+    assert.throws(() => commercialBatch(store,'corte-politico',first.id),/perfil/);
+    assert.throws(() => stageCommercial(store,'acheiumimo','links','fixture','link_id\nx\nx\n'),/repetido/);
+  } finally {store.db.close();}
+});
+test('Google Sheets usa API oficial e prepara dados sem gravar registros comerciais', async () => {
+  const store = new Store();
+  try {
+    const transport = async (url,options) => {
+      assert.match(url,/^https:\/\/sheets\.googleapis\.com\/v4\/spreadsheets\//);
+      assert.equal(options.headers.Authorization,'Bearer token-ficticio');
+      if (url.includes('?fields=')) return Response.json({sheets:[{properties:{title:'Links',gridProperties:{rowCount:200,columnCount:26}}}]});
+      assert.match(url,/A1%3AZ200/);
+      return Response.json({values:[['link_id','oferta_id','observacoes'],['fixture-link','of-1','valor, com vírgula']]});
+    };
+    const result = await stageGoogleSheet(store,'acheiumimo','links','12345678901234567890','token-ficticio',transport);
+    assert.equal(result.rows[0].data.observacoes,'valor, com vírgula');
+    assert.equal(result.rows[0].status,'NOVO');
+    await assert.rejects(stageGoogleSheet(store,'acheiumimo','links','../../../teste','token-ficticio',transport),/ID da planilha/);
+  } finally {store.db.close();}
+});
 const due = () => new Date(Date.now()+20_000).toISOString();
 const report = (id,value='12') => 'schedule_id,metric,start,end,source,value,limitation\n'+id+
   ',views,2026-11-09,2026-11-10,"Relatório, teste",'+value+',"Contagem ""fixture"""\n';

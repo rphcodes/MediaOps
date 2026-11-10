@@ -36,6 +36,10 @@ Cada diretório inclui prévia, SRT e relatório de qualidade. São ilustraçõe
 
 1. Reexecutar `npm test` e iniciar com `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1`.
 2. Validar uma produção editorial de cada marca com mídia autorizada, voz liberada para o uso pretendido, revisão de conteúdo e verificação da publicação assistida.
-3. Evoluir transcrição e seleção de cortes, e importar ofertas/links/resultados em staging antes de qualquer escrita no banco comercial.
+3. Evoluir transcrição e seleção de cortes, e validar a importação comercial em staging com arquivos reais antes de qualquer reconciliação com a fonte.
 4. Validar OAuth e upload privado YouTube com autorização específica. Projetar entrega pública conforme elegibilidade real, com reconciliação de estado remoto antes de qualquer nova tentativa.
 5. Construir coleta autorizada de métricas, comparações por períodos e automação por plataforma. Shopee segue manual.
+
+## Evolução comercial
+
+Ofertas, Links e Resultados podem ser preparados por CSV ou pela API de leitura do Google Sheets para revisão local. O lote mostra registros novos, iguais e conflitos por campo e confirma somente inserções novas, reavaliando o estado dentro da transação. A API do Sheets foi validada com mock. A conexão autenticada real do servidor e a integração dos registros com analytics permanecem pendentes. O conector Metricool do chat identificou as duas marcas, mas não constitui autenticação da aplicação local.

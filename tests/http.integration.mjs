@@ -49,6 +49,14 @@ try {
   assert.equal((await request('/app.mjs')).status,200);
   assert.equal((await request('/api/jobs',{method:'POST',headers:{Origin:'https://example.com'}})).status,403);
   assert.equal((await get('/api/overview')).workspaces.length,2);
+  const commercialQuery = '?workspace=acheiumimo&kind=links&source=fixture';
+  const staged = await request('/api/commercial'+commercialQuery,{method:'POST',body:'link_id,oferta_id,url_afiliada\nlink-1,of-1,https://example.com\n'});
+  assert.equal(staged.status,201);
+  const stagedData = await staged.json();
+  assert.equal(stagedData.rows[0].status,'NOVO');
+  const apply = await post('/api/commercial/'+stagedData.id+'/apply?workspace=acheiumimo',{},200);
+  assert.equal(apply.inserted,1);
+  assert.equal((await get('/api/commercial?workspace=acheiumimo')).length,1);
   const job = await post('/api/jobs',{
     workspace:'corte-politico',title:'Fixture de integração',mode:'editorial',
     source:'https://example.com/fonte-teste',sourceDate:'2026-11-10',

@@ -17,7 +17,7 @@ export class Store {
     this.db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;');
     this.atomic(() => {
       const version = this.db.prepare('PRAGMA user_version').get().user_version;
-      assert(version <= 3, 'O banco requer uma versão mais recente do MediaOps.');
+      assert(version <= 4, 'O banco requer uma versão mais recente do MediaOps.');
       if (version === 0) this.db.exec(
       "CREATE TABLE workspaces(id TEXT PRIMARY KEY, config TEXT NOT NULL);" +
       "CREATE TABLE jobs(id TEXT PRIMARY KEY, workspace TEXT NOT NULL REFERENCES workspaces(id), version INTEGER NOT NULL, state TEXT NOT NULL, created TEXT NOT NULL);" +
@@ -35,6 +35,10 @@ export class Store {
       if (version < 3) this.db.exec(
       'CREATE TABLE IF NOT EXISTS private_uploads(id TEXT PRIMARY KEY REFERENCES schedules(id), state TEXT NOT NULL, remote_id TEXT, created TEXT NOT NULL);' +
         'PRAGMA user_version=3;');
+      if (version < 4) this.db.exec(
+        'CREATE TABLE commercial_records(workspace TEXT NOT NULL REFERENCES workspaces(id), kind TEXT NOT NULL, source_key TEXT NOT NULL, data TEXT NOT NULL, source TEXT NOT NULL, imported TEXT NOT NULL, PRIMARY KEY(workspace,kind,source_key));' +
+        'CREATE TABLE commercial_batches(id TEXT PRIMARY KEY, workspace TEXT NOT NULL REFERENCES workspaces(id), kind TEXT NOT NULL, source TEXT NOT NULL, created TEXT NOT NULL, state TEXT NOT NULL, rows TEXT NOT NULL);' +
+        'PRAGMA user_version=4;');
     });
     for (const workspace of seeds) {
       this.run('INSERT OR IGNORE INTO workspaces VALUES(?,?)',workspace.id,JSON.stringify(workspace));
