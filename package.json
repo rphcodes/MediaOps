@@ -1,0 +1,1 @@
+{"name":"mediaops","version":"0.1.0","private":true,"type":"module","engines":{"node":">=24"},"scripts":{"start":"node mediaops/server.mjs","test":"node --test tests/*.test.mjs","pilot":"node scripts/pilots.mjs","backup":"node scripts/backup.mjs","youtube":"node scripts/youtube-private.mjs"}}

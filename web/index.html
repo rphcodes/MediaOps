@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>MediaOps · Estúdio local</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.mjs" type="module"></script>
+</head>
+<body>
+  <header class="top">
+    <a href="#" class="logo"><span>◉</span> MediaOps</a>
+    <div class="local">● ESTÚDIO LOCAL</div>
+    <label class="workspace">Workspace <select id="workspace"></select></label>
+  </header>
+  <nav id="navigation" aria-label="Seções">
+    <button type="button" data-page="board">Produção</button>
+    <button type="button" data-page="calendar">Agenda</button>
+    <button type="button" data-page="metrics">Métricas</button>
+    <button type="button" data-page="sources">Fontes</button>
+    <button type="button" data-page="settings">Configuração</button>
+  </nav>
+  <main>
+    <div id="notice" role="status" aria-live="polite" hidden></div>
+    <section id="content" aria-label="Estúdio"></section>
+  </main>
+  <footer>MediaOps · Operação local · America/Sao_Paulo</footer>
+</body>
+</html>
